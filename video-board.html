@@ -135,7 +135,23 @@
   function syncSlowControls(){const button=$('#slowToggle'),info=$('#slowStatus');button.disabled=!video.src||previewing||recording;button.textContent=slowStart===null?'START SLOW':'END SLOW';button.classList.toggle('orange',slowStart!==null);info.textContent=slowStart===null?(slowMotions.length?`${slowMotions.length} slow-motion section${slowMotions.length===1?'':'s'} saved`:'No slow-motion section in progress'):`Started at ${fmt(slowStart,true)} · choose the end point`}
   function addSlowMotionEnd(){const end=video.currentTime,start=slowStart,rate=+$('#slowSpeed').value||.5;if(start===null)return;if(end<=start+.08){toast('Move the video forward before ending slow motion.');return}slowMotions=slowMotions.filter(s=>s.end<=start||s.start>=end);slowMotions.push({id:Date.now()+Math.random(),start,end,rate});slowMotions.sort((a,b)=>a.start-b.start);slowStart=null;applyPlaybackRate();syncSlowControls();renderTimeline();toast(`Slow motion ${rate}× saved: ${fmt(start,true)} – ${fmt(end,true)}`)}
   const trackableShape=s=>s&&['arrow','dasharrow','spot','zone','ellipsezone','trianglezone','freezone','pen','text'].includes(s.type);
-  function syncCanvas(){const w=video.videoWidth||1280,h=video.videoHeight||720;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}const sw=stage.clientWidth||w,sh=stage.clientHeight||h,videoRatio=w/h,stageRatio=sw/sh;let displayW,displayH;if(stageRatio>videoRatio){displayH=sh;displayW=displayH*videoRatio}else{displayW=sw;displayH=displayW/videoRatio}canvas.style.inset='auto';canvas.style.width=displayW+'px';canvas.style.height=displayH+'px';canvas.style.left=((sw-displayW)/2)+'px';canvas.style.top=((sh-displayH)/2)+'px';render()}
+  function syncCanvas(){
+    const w=video.videoWidth||1280,h=video.videoHeight||720;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    const videoRect=video.getBoundingClientRect(),stageRect=stage.getBoundingClientRect();
+    const stageStyle=getComputedStyle(stage);
+    // Match the visible picture inside the video's centered object-fit: contain box.
+    const scale=Math.min(videoRect.width/w,videoRect.height/h);
+    const displayW=w*scale,displayH=h*scale;
+    const left=videoRect.left+(videoRect.width-displayW)/2-stageRect.left-parseFloat(stageStyle.borderLeftWidth);
+    const top=videoRect.top+(videoRect.height-displayH)/2-stageRect.top-parseFloat(stageStyle.borderTopWidth);
+    canvas.style.inset='auto';
+    canvas.style.width=displayW+'px';
+    canvas.style.height=displayH+'px';
+    canvas.style.left=left+'px';
+    canvas.style.top=top+'px';
+    render()
+  }
   function baseScale(){return Math.max(1,canvas.width/1280)}
   function midPoint(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
   function curvePoint(a,c,b,t){const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y}}
@@ -439,7 +455,7 @@
   function loadHostVideo(data){if(!data?.blob)return;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(data.blob);hostSourceKey=String(data.sourceKey||'');hostPackageType=String(data.packageType||'GKA').toUpperCase()==='TMA'?'TMA':'GKA';sourceVideoName=String(data.sourceName||(hostPackageType+'-Clip')).replace(/\.[^.]+$/,'')||(hostPackageType+'-Clip');exportFileBase=sourceVideoName+'-TELESTRATOR';pendingHostProject=data.project||null;$('#tacticalMode').value='freeze';video.src=objectURL;video.load();$('#fileName').textContent=data.sourceName||(hostPackageType+' generated clip');empty.classList.add('hide');['#saveFrame','#recordBtn','#downloadVideoBtn','#backFrame','#playBtn','#nextFrame','#scrub'].forEach(s=>$(s).disabled=false);syncHostPackageUI();if(!pendingHostProject)loadHostProject(null)}
   window.addEventListener('message',event=>{const d=event.data;if(!d||d.type!=='HAK_TELESTRATOR_OPEN')return;loadHostVideo(d)});
   if(hostMode){document.body.classList.add('embedded-mode');const home=$('.home-link'),loadLabel=document.querySelector('label[for="videoInput"]');if(home)home.style.display='none';if(loadLabel)loadLabel.style.display='none';$('#tacticalMode').value='freeze';$('#downloadVideoBtn').hidden=false;$('#downloadVideoBtn').disabled=true;$('#recordBtn').innerHTML='● <span class="txt">SAVE TO ANALYSIS</span>';window.parent.postMessage({type:'HAK_TELESTRATOR_READY'},'*')}
-  window.addEventListener('resize',syncCanvas);if(window.ResizeObserver)new ResizeObserver(()=>syncCanvas()).observe(stage);setTool('arrow');syncSlowControls();
+  window.addEventListener('resize',syncCanvas);if(window.ResizeObserver){const observer=new ResizeObserver(syncCanvas);observer.observe(stage);observer.observe(video)}setTool('arrow');syncSlowControls();
 })();
 </script>
 </body>

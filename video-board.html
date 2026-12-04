@@ -186,18 +186,24 @@
     if(beveledStart){
       const first=control&&Math.hypot(control.x-a.x,control.y-a.y)>1?control:b;
       const dx=first.x-a.x,dy=first.y-a.y,length=Math.hypot(dx,dy),tx=dx/length,ty=dy/length;
-      const nx=-ty,ny=tx,reach=2*(canvas.width+canvas.height+distance+Math.hypot(dx,dy)+w);
-      // Clip the extended shaft on a slanted line through its start.
+      const side=Math.sign(dx||b.x-a.x)||1;
+      const reach=2*(canvas.width+canvas.height+distance+length+w);
+      // Apply the vertical cut only to the beginning of the shaft. The descending arc can cross the cut line.
+      const split=Math.min(.4,w*.6/length);
+      const bend=control||first;
+      const firstControl={x:a.x+(bend.x-a.x)*split,y:a.y+(bend.y-a.y)*split};
+      const secondControl={x:bend.x+(end.x-bend.x)*split,y:bend.y+(end.y-bend.y)*split};
+      const join=control?curvePoint(a,bend,end,split):{x:a.x+(end.x-a.x)*split,y:a.y+(end.y-a.y)*split};
+      target.lineCap='butt';
       target.save();
       target.beginPath();
-      target.moveTo(a.x-(nx+tx*.65)*reach,a.y-(ny+ty*.65)*reach);
-      target.lineTo(a.x+(nx+tx*.65)*reach,a.y+(ny+ty*.65)*reach);
-      target.lineTo(a.x+(nx+tx*1.65)*reach,a.y+(ny+ty*1.65)*reach);
-      target.lineTo(a.x+(-nx+tx*.35)*reach,a.y+(-ny+ty*.35)*reach);
-      target.closePath();target.clip();
-      target.beginPath();target.moveTo(a.x-tx*w,a.y-ty*w);target.lineTo(a.x,a.y);
-      if(control)target.quadraticCurveTo(control.x,control.y,end.x,end.y);else target.lineTo(end.x,end.y);
-      target.stroke();target.restore()
+      target.rect(side>0?a.x:a.x-reach,a.y-reach,reach,reach*2);
+      target.clip();
+      const extension=w/Math.max(.08,Math.abs(tx));
+      target.beginPath();target.moveTo(a.x-tx*extension,a.y-ty*extension);target.lineTo(a.x,a.y);
+      if(control)target.quadraticCurveTo(firstControl.x,firstControl.y,join.x,join.y);else target.lineTo(join.x,join.y);
+      target.stroke();target.restore();
+      drawCurvePath(target,join,end,control?secondControl:null);target.stroke()
     }else{drawCurvePath(target,a,end,control);target.stroke()}
     target.setLineDash([]);
     target.beginPath();
